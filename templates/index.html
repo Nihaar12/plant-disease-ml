@@ -111,6 +111,7 @@
         Confidence is below 60%. Try a closer, evenly lit leaf photo—especially while using smoke-test weights.
       </div>
       <div class="badge" id="topResult"></div>
+      <img id="gradcamImg" alt="Grad-CAM heatmap" style="display:none; width:100%; max-height:240px; object-fit:contain; border-radius:8px; margin-bottom:12px;" />
       <div id="bars"></div>
       <div class="guide" id="guideBox"></div>
     </div>
@@ -197,6 +198,9 @@
 
         warnBox.style.display = data.low_confidence ? "block" : "none";
         topResult.textContent = `Prediction: ${data.predicted_class} (${data.confidence}%)`;
+        const gradcamImg = document.getElementById("gradcamImg");
+gradcamImg.src = data.gradcam_b64 ? `data:image/jpeg;base64,${data.gradcam_b64}` : "";
+gradcamImg.style.display = data.gradcam_b64 ? "block" : "none";
         bars.innerHTML = data.all_probabilities.map(item => `
           <div class="bar-row">
             <strong>${item.class}</strong> — ${item.probability}%

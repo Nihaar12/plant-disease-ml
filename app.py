@@ -6,6 +6,8 @@ import torch
 import torch.nn as nn
 from torchvision import datasets, models, transforms
 
+from src.gradcam import generate_gradcam_overlay
+
 app = Flask(__name__)
 
 MODEL_PATH = Path("outputs/models/best_resnet18.pt")
@@ -72,12 +74,21 @@ def predict():
     img = Image.open(io.BytesIO(file.read())).convert("RGB")
     tensor = tfm(img).unsqueeze(0).to(device)
 
-    with torch.no_grad():
-        probs = torch.softmax(model(tensor), dim=1)[0].cpu().tolist()
+    tensor.requires_grad_(True)
+    logits = model(tensor)
+    probs = torch.softmax(logits, dim=1)[0].detach().cpu().tolist()
 
     pred_idx = int(torch.tensor(probs).argmax().item())
     predicted_class = classes[pred_idx]
     confidence = round(probs[pred_idx] * 100, 2)
+
+    gradcam_b64 = generate_gradcam_overlay(
+        model=model,
+        target_layer=model.layer4[-1],
+        tensor=tensor,
+        pil_img=img,
+        class_idx=pred_idx,
+    )
 
     results = [
         {"class": cls, "probability": round(p * 100, 2)}
@@ -88,7 +99,9 @@ def predict():
         predicted_class,
         {
             "summary": "Review leaf symptoms with a local agronomy reference.",
-            "actions": ["Isolate suspect leaves and capture a closer, well-lit photo for verification."],
+            "actions": [
+                "Isolate suspect leaves and capture a closer, well-lit photo for verification."
+            ],
         },
     )
 
@@ -98,6 +111,7 @@ def predict():
         "low_confidence": confidence < CONFIDENCE_THRESHOLD,
         "all_probabilities": results,
         "guidance": guide,
+        "gradcam_b64": gradcam_b64,
     })
 
 
