@@ -77,6 +77,10 @@
       background: #eef5ff; border-left: 4px solid #1565c0; color: #0d3c61;
       padding: 10px 12px; border-radius: 6px; font-size: 0.88rem; margin-bottom: 12px; display: none;
     }
+    .reject-box {
+      background: #fdecea; border-left: 4px solid #c62828; color: #7f1d1d;
+      padding: 10px 12px; border-radius: 6px; font-size: 0.9rem; margin-top: 14px; display: none;
+    }
     .badge { font-size: 1.15rem; font-weight: 700; color: #1b5e20; margin-bottom: 10px; }
     .cam-switcher { display: none; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
     .bar-row { margin-bottom: 8px; font-size: 0.9rem; }
@@ -133,6 +137,8 @@
     <div class="thumbs" id="thumbs"></div>
     <button id="predictBtn" disabled>Analyze Leaf / Plot</button>
 
+    <div class="reject-box" id="rejectBox"></div>
+
     <div id="result">
       <div class="plot-summary" id="plotSummary"></div>
       <div class="quality-warn" id="qualityBox"></div>
@@ -165,7 +171,7 @@
   <div class="modal-backdrop" id="metricsModal">
     <div class="card modal-card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <h2 style="margin:0; color:#1b5e20;">Model Evaluation & Metrics</h2>
+        <h2 style="margin:0; color:#1b5e20;">Model Evaluation &amp; Metrics</h2>
         <button type="button" class="clear-btn" id="closeMetricsBtn">Close</button>
       </div>
       <div id="metricsBody">Loading...</div>
@@ -184,6 +190,7 @@
     const fileInput = document.getElementById("fileInput");
     const thumbs = document.getElementById("thumbs");
     const predictBtn = document.getElementById("predictBtn");
+    const rejectBox = document.getElementById("rejectBox");
     const resultBox = document.getElementById("result");
     const plotSummary = document.getElementById("plotSummary");
     const qualityBox = document.getElementById("qualityBox");
@@ -231,6 +238,7 @@
       thumbs.innerHTML = valid.map(f => `<img src="${URL.createObjectURL(f)}" alt="${f.name}" />`).join("");
       predictBtn.disabled = false;
       resultBox.style.display = "none";
+      rejectBox.style.display = "none";
     }
 
     function renderHistory() {
@@ -332,6 +340,7 @@
       if (!selectedFiles.length) return;
       predictBtn.disabled = true;
       predictBtn.textContent = `Analyzing (${selectedFiles.length})...`;
+      rejectBox.style.display = "none";
 
       const batchResults = [];
       try {
@@ -344,8 +353,12 @@
           const res = await fetch("/predict", { method: "POST", body: formData });
           const data = await res.json();
           if (!res.ok) {
+            resultBox.style.display = "none";
             const qMsg = data.quality?.warnings?.length ? ` (${data.quality.warnings.join(" ")})` : "";
-            throw new Error((data.error || "Prediction failed") + qMsg);
+            const msg = `${file.name}: ${data.error || "Not a valid leaf image."}${qMsg}`;
+            rejectBox.textContent = msg;
+            rejectBox.style.display = "block";
+            throw new Error(msg);
           }
           batchResults.push({ fileName: file.name, data });
         }

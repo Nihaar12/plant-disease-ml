@@ -211,9 +211,14 @@ def predict():
     file = request.files["file"]
     img = Image.open(io.BytesIO(file.read())).convert("RGB")
 
-    quality = assess_leaf_image(img)
+    quality = assess_leaf_image(img, strict_leaf_guard=True)
     if not quality["ok"]:
-        return jsonify({"error": "Image rejected by quality guard.", "quality": quality}), 422
+        reason = quality["warnings"][0] if quality["warnings"] else "Not a valid leaf image."
+        return jsonify({
+            "error": f"Invalid image: {reason}",
+            "is_valid_leaf": False,
+            "quality": quality,
+        }), 422
 
     tensor = tfm(img).unsqueeze(0).to(device)
     tensor.requires_grad_(True)
