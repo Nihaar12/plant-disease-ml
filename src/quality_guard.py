@@ -18,19 +18,21 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
     gy = np.diff(gray, axis=0)
     blur_score = float(np.var(gx[:, :-1]) + np.var(gy[:-1, :]))
 
-    # HSV hue filtering: foliage (green/olive/amber-brown) vs. cyan/blue water & sky
     hsv = np.asarray(resized.convert("HSV"), dtype=np.float32)
     hue_deg = hsv[:, :, 0] * (360.0 / 255.0)
     sat = hsv[:, :, 1] / 255.0
     val = hsv[:, :, 2] / 255.0
 
-    true_green_mask = (hue_deg >= 55.0) & (hue_deg <= 165.0) & (sat >= 0.18) & (val >= 0.15)
-    lesion_mask = (hue_deg >= 18.0) & (hue_deg < 55.0) & (sat >= 0.20) & (val >= 0.15)
-    water_sky_mask = (hue_deg > 165.0) & (hue_deg <= 255.0) & (sat >= 0.15)
+    # Foliage hues (green/olive + amber/brown lesions)
+    true_green_mask = (hue_deg >= 55.0) & (hue_deg <= 165.0) & (sat >= 0.15) & (val >= 0.15)
+    lesion_mask = (hue_deg >= 18.0) & (hue_deg < 55.0) & (sat >= 0.18) & (val >= 0.15)
+
+    # Broad cool/sky/pool mask (includes desaturated aqua/cyan/blue)
+    cool_sky_water_mask = (hue_deg >= 155.0) & (hue_deg <= 265.0) & (sat >= 0.08)
 
     green_ratio = float(true_green_mask.mean())
     foliage_ratio = float((true_green_mask | lesion_mask).mean())
-    water_sky_ratio = float(water_sky_mask.mean())
+    water_sky_ratio = float(cool_sky_water_mask.mean())
 
     warnings = []
     block_inference = False
@@ -52,14 +54,14 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
     if blur_score < 40.0:
         warnings.append("Image is too blurry; refocus on the leaf.")
 
-    if water_sky_ratio > 0.35 and green_ratio < 0.20:
+    if water_sky_ratio > 0.25 and green_ratio < 0.25:
         is_valid_leaf = False
         warnings.append("Not a valid leaf image: water/sky/non-foliage scene detected.")
         if strict_leaf_guard:
             block_inference = True
-    elif green_ratio < 0.08 and foliage_ratio < 0.18:
+    elif green_ratio < 0.12 and foliage_ratio < 0.22:
         is_valid_leaf = False
-        warnings.append("Not a valid leaf image: insufficient leaf/foliage region detected.")
+        warnings.append("Not a valid leaf image: insufficient leaf/foliage coverage.")
         if strict_leaf_guard:
             block_inference = True
 
