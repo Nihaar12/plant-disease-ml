@@ -1,0 +1,9 @@
+{
+  "classes": ["blight", "healthy", "leaf_spot"],
+  "crops": {
+    "general": "General / Mixed Crop",
+    "tomato": "Tomato",
+    "potato": "Potato",
+    "sugarcane": "Sugarcane"
+  }
+}

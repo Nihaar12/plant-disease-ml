@@ -24,6 +24,23 @@
     }
     h1 { margin: 0 0 6px; font-size: 1.5rem; color: #1b5e20; }
     p.sub { margin: 0 0 18px; color: #556b55; font-size: 0.92rem; }
+    .crop-label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #2e7d32;
+    }
+    .crop-select {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #c8dcc8;
+      margin-bottom: 14px;
+      background: #fff;
+      color: #1f2d1f;
+      font-size: 0.94rem;
+    }
     .dropzone {
       border: 2px dashed #81c784;
       background: #f9fcf9;
@@ -98,6 +115,13 @@
     <h1>Plant Disease Detection</h1>
     <p class="sub">Drag and drop or choose a leaf image to analyze with ResNet-18.</p>
 
+    <label for="cropSelect" class="crop-label">Crop Type</label>
+    <select id="cropSelect" class="crop-select">
+      {% for key, label in crops.items() %}
+        <option value="{{ key }}">{{ label }}</option>
+      {% endfor %}
+    </select>
+
     <div class="dropzone" id="dropzone">
       <strong>Drop a leaf image here</strong> or click to browse (JPG/PNG)
       <input type="file" id="fileInput" accept="image/*" hidden />
@@ -127,6 +151,7 @@
 
   <script>
     const STORAGE_KEY = "plant_disease_history_v1";
+    const cropSelect = document.getElementById("cropSelect");
     const dropzone = document.getElementById("dropzone");
     const fileInput = document.getElementById("fileInput");
     const preview = document.getElementById("preview");
@@ -191,6 +216,7 @@
 
       const formData = new FormData();
       formData.append("file", selectedFile);
+      formData.append("crop", cropSelect.value);
 
       try {
         const res = await fetch("/predict", { method: "POST", body: formData });
@@ -226,7 +252,7 @@
           </div>
         `;
         resultBox.style.display = "block";
-        pushHistory(selectedFile.name, data.predicted_class, data.confidence);
+        pushHistory(`${selectedFile.name} [${data.crop || cropSelect.value}]`, data.predicted_class, data.confidence);
       } catch (err) {
         alert(err.message);
       } finally {
