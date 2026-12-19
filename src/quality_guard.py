@@ -7,7 +7,8 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
     w, h = rgb.size
     aspect_ratio = max(w / max(h, 1), h / max(w, 1))
 
-    arr = np.asarray(rgb.resize((224, 224)), dtype=np.float32)
+    resized = rgb.resize((224, 224))
+    arr = np.asarray(resized, dtype=np.float32)
     r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
 
     gray = 0.299 * r + 0.587 * g + 0.114 * b
@@ -17,23 +18,19 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
     gy = np.diff(gray, axis=0)
     blur_score = float(np.var(gx[:, :-1]) + np.var(gy[:-1, :]))
 
-    denom = r + g + b + 1e-6
-    exg = (2.0 * g - r - b) / denom
-    green_ratio = float((exg > 0.08).mean())
+    # HSV hue filtering: foliage (green/olive/amber-brown) vs. cyan/blue water & sky
+    hsv = np.asarray(resized.convert("HSV"), dtype=np.float32)
+    hue_deg = hsv[:, :, 0] * (360.0 / 255.0)
+    sat = hsv[:, :, 1] / 255.0
+    val = hsv[:, :, 2] / 255.0
 
-    warm_foliage = (
-        (r > g)
-        & (g > b)
-        & ((r - b) > 25.0)
-        & (mean_brightness > 45.0)
-        & (mean_brightness < 230.0)
-    )
-    foliage_ratio = float(np.maximum(exg > 0.08, warm_foliage).mean())
+    true_green_mask = (hue_deg >= 55.0) & (hue_deg <= 165.0) & (sat >= 0.18) & (val >= 0.15)
+    lesion_mask = (hue_deg >= 18.0) & (hue_deg < 55.0) & (sat >= 0.20) & (val >= 0.15)
+    water_sky_mask = (hue_deg > 165.0) & (hue_deg <= 255.0) & (sat >= 0.15)
 
-    max_c = np.maximum(np.maximum(r, g), b)
-    min_c = np.minimum(np.minimum(r, g), b)
-    sat = (max_c - min_c) / (max_c + 1e-6)
-    high_sat_non_green = float(((sat > 0.65) & (exg < 0.02)).mean())
+    green_ratio = float(true_green_mask.mean())
+    foliage_ratio = float((true_green_mask | lesion_mask).mean())
+    water_sky_ratio = float(water_sky_mask.mean())
 
     warnings = []
     block_inference = False
@@ -55,14 +52,14 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
     if blur_score < 40.0:
         warnings.append("Image is too blurry; refocus on the leaf.")
 
-    if green_ratio < 0.05 and foliage_ratio < 0.12:
+    if water_sky_ratio > 0.35 and green_ratio < 0.20:
         is_valid_leaf = False
-        warnings.append("Not a valid leaf image: low plant/foliage texture detected.")
+        warnings.append("Not a valid leaf image: water/sky/non-foliage scene detected.")
         if strict_leaf_guard:
             block_inference = True
-    elif high_sat_non_green > 0.35 and green_ratio < 0.15:
+    elif green_ratio < 0.08 and foliage_ratio < 0.18:
         is_valid_leaf = False
-        warnings.append("Not a valid leaf image: non-leaf color distribution detected.")
+        warnings.append("Not a valid leaf image: insufficient leaf/foliage region detected.")
         if strict_leaf_guard:
             block_inference = True
 
@@ -77,5 +74,6 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
             "blur_score": round(blur_score, 1),
             "green_ratio": round(green_ratio, 3),
             "foliage_ratio": round(foliage_ratio, 3),
+            "water_sky_ratio": round(water_sky_ratio, 3),
         },
     }
