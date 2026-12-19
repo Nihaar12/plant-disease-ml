@@ -23,16 +23,30 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
     sat = hsv[:, :, 1] / 255.0
     val = hsv[:, :, 2] / 255.0
 
-    # Foliage hues (green/olive + amber/brown lesions)
-    true_green_mask = (hue_deg >= 55.0) & (hue_deg <= 165.0) & (sat >= 0.15) & (val >= 0.15)
-    lesion_mask = (hue_deg >= 18.0) & (hue_deg < 55.0) & (sat >= 0.18) & (val >= 0.15)
+    # 1) Foliage hues (green/olive + diseased amber/brown lesions)
+    true_green_mask = (hue_deg >= 55.0) & (hue_deg <= 165.0) & (sat >= 0.16) & (val >= 0.15)
+    lesion_mask = (hue_deg >= 20.0) & (hue_deg < 55.0) & (sat >= 0.22) & (val >= 0.15)
 
-    # Broad cool/sky/pool mask (includes desaturated aqua/cyan/blue)
+    # 2) Broad water / sky / pool mask (includes desaturated aqua/cyan/blue)
     cool_sky_water_mask = (hue_deg >= 155.0) & (hue_deg <= 265.0) & (sat >= 0.08)
+
+    # 3) Approximate human skin-tone mask
+    max_rgb = np.maximum(np.maximum(r, g), b)
+    min_rgb = np.minimum(np.minimum(r, g), b)
+    skin_mask = (
+        (r > 95)
+        & (g > 40)
+        & (b > 20)
+        & ((max_rgb - min_rgb) > 15)
+        & (np.abs(r - g) > 15)
+        & (r > g)
+        & (r > b)
+    )
 
     green_ratio = float(true_green_mask.mean())
     foliage_ratio = float((true_green_mask | lesion_mask).mean())
     water_sky_ratio = float(cool_sky_water_mask.mean())
+    skin_ratio = float(skin_mask.mean())
 
     warnings = []
     block_inference = False
@@ -54,7 +68,12 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
     if blur_score < 40.0:
         warnings.append("Image is too blurry; refocus on the leaf.")
 
-    if water_sky_ratio > 0.25 and green_ratio < 0.25:
+    if skin_ratio > 0.12 and green_ratio < 0.22:
+        is_valid_leaf = False
+        warnings.append("Not a valid leaf image: human/skin region detected.")
+        if strict_leaf_guard:
+            block_inference = True
+    elif water_sky_ratio > 0.25 and green_ratio < 0.25:
         is_valid_leaf = False
         warnings.append("Not a valid leaf image: water/sky/non-foliage scene detected.")
         if strict_leaf_guard:
@@ -77,5 +96,6 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
             "green_ratio": round(green_ratio, 3),
             "foliage_ratio": round(foliage_ratio, 3),
             "water_sky_ratio": round(water_sky_ratio, 3),
+            "skin_ratio": round(skin_ratio, 3),
         },
     }
