@@ -11,20 +11,30 @@
       color: #1f2d1f;
       display: flex;
       justify-content: center;
-      padding: 40px 16px;
+      padding: 36px 16px;
       margin: 0;
     }
     .card {
       background: #ffffff;
-      max-width: 520px;
+      max-width: 580px;
       width: 100%;
       padding: 28px;
       border-radius: 14px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
     }
     h1 { margin: 0 0 6px; font-size: 1.5rem; color: #1b5e20; }
-    p.sub { margin: 0 0 20px; color: #556b55; font-size: 0.92rem; }
-    input[type="file"] { width: 100%; margin-bottom: 16px; }
+    p.sub { margin: 0 0 18px; color: #556b55; font-size: 0.92rem; }
+    .dropzone {
+      border: 2px dashed #81c784;
+      background: #f9fcf9;
+      border-radius: 10px;
+      padding: 22px;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 14px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .dropzone.dragover { background: #e8f5e9; border-color: #1b5e20; }
     button {
       width: 100%;
       padding: 11px;
@@ -41,77 +51,151 @@
     #preview {
       display: none;
       width: 100%;
-      max-height: 240px;
+      max-height: 230px;
       object-fit: contain;
       border-radius: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       border: 1px solid #e0e8e0;
     }
     #result { margin-top: 20px; display: none; }
-    .badge {
-      font-size: 1.15rem;
-      font-weight: 700;
-      color: #1b5e20;
-      margin-bottom: 12px;
-    }
-    .bar-row { margin-bottom: 8px; font-size: 0.9rem; }
-    .bar-bg {
-      background: #e8f0e8;
+    .warn {
+      background: #fff8e1;
+      border-left: 4px solid #f9a825;
+      color: #5d4037;
+      padding: 10px 12px;
       border-radius: 6px;
-      overflow: hidden;
-      height: 10px;
-      margin-top: 4px;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+      display: none;
     }
+    .badge { font-size: 1.15rem; font-weight: 700; color: #1b5e20; margin-bottom: 10px; }
+    .bar-row { margin-bottom: 8px; font-size: 0.9rem; }
+    .bar-bg { background: #e8f0e8; border-radius: 6px; overflow: hidden; height: 10px; margin-top: 4px; }
     .bar-fill { background: #2e7d32; height: 100%; }
+    .guide {
+      margin-top: 14px;
+      background: #f4f9f4;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .guide ul { margin: 6px 0 0; padding-left: 18px; }
+    .history { margin-top: 24px; border-top: 1px solid #e3ece3; padding-top: 16px; }
+    .history-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .history-head h2 { margin: 0; font-size: 1rem; color: #2e7d32; }
+    .clear-btn { width: auto; padding: 4px 10px; font-size: 0.8rem; background: #6b7c6b; }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      padding: 6px 0;
+      border-bottom: 1px dashed #e3ece3;
+    }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>Plant Disease Detection</h1>
-    <p class="sub">Upload a leaf image to classify it using ResNet-18.</p>
+    <p class="sub">Drag and drop or choose a leaf image to analyze with ResNet-18.</p>
 
-    <input type="file" id="fileInput" accept="image/*" />
+    <div class="dropzone" id="dropzone">
+      <strong>Drop a leaf image here</strong> or click to browse (JPG/PNG)
+      <input type="file" id="fileInput" accept="image/*" hidden />
+    </div>
+
     <img id="preview" alt="Leaf preview" />
     <button id="predictBtn" disabled>Analyze Leaf</button>
 
     <div id="result">
+      <div class="warn" id="warnBox">
+        Confidence is below 60%. Try a closer, evenly lit leaf photo—especially while using smoke-test weights.
+      </div>
       <div class="badge" id="topResult"></div>
       <div id="bars"></div>
+      <div class="guide" id="guideBox"></div>
+    </div>
+
+    <div class="history">
+      <div class="history-head">
+        <h2>Recent Scans</h2>
+        <button class="clear-btn" id="clearHistory" type="button">Clear</button>
+      </div>
+      <div id="historyList"></div>
     </div>
   </div>
 
   <script>
+    const STORAGE_KEY = "plant_disease_history_v1";
+    const dropzone = document.getElementById("dropzone");
     const fileInput = document.getElementById("fileInput");
     const preview = document.getElementById("preview");
     const predictBtn = document.getElementById("predictBtn");
     const resultBox = document.getElementById("result");
+    const warnBox = document.getElementById("warnBox");
     const topResult = document.getElementById("topResult");
     const bars = document.getElementById("bars");
+    const guideBox = document.getElementById("guideBox");
+    const historyList = document.getElementById("historyList");
+    const clearHistory = document.getElementById("clearHistory");
 
-    fileInput.addEventListener("change", () => {
-      const file = fileInput.files[0];
-      if (!file) return;
+    let selectedFile = null;
+
+    function setFile(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      selectedFile = file;
       preview.src = URL.createObjectURL(file);
       preview.style.display = "block";
       predictBtn.disabled = false;
       resultBox.style.display = "none";
+    }
+
+    function renderHistory() {
+      const items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      if (!items.length) {
+        historyList.innerHTML = `<div class="history-item"><span>No scans yet.</span></div>`;
+        return;
+      }
+      historyList.innerHTML = items.map(it =>
+        `<div class="history-item"><span>${it.name}</span><strong>${it.label} (${it.conf}%)</strong></div>`
+      ).join("");
+    }
+
+    function pushHistory(name, label, conf) {
+      const items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      items.unshift({ name, label, conf });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 8)));
+      renderHistory();
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      setFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
+
+    clearHistory.addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      renderHistory();
     });
 
     predictBtn.addEventListener("click", async () => {
-      const file = fileInput.files[0];
-      if (!file) return;
-
+      if (!selectedFile) return;
       predictBtn.disabled = true;
       predictBtn.textContent = "Analyzing...";
 
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", selectedFile);
 
       try {
         const res = await fetch("/predict", { method: "POST", body: formData });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Prediction failed");
 
+        warnBox.style.display = data.low_confidence ? "block" : "none";
         topResult.textContent = `Prediction: ${data.predicted_class} (${data.confidence}%)`;
         bars.innerHTML = data.all_probabilities.map(item => `
           <div class="bar-row">
@@ -119,7 +203,11 @@
             <div class="bar-bg"><div class="bar-fill" style="width:${item.probability}%"></div></div>
           </div>
         `).join("");
+
+        const actionsHtml = (data.guidance?.actions || []).map(a => `<li>${a}</li>`).join("");
+        guideBox.innerHTML = `<strong>Care Guidance:</strong> ${data.guidance?.summary || ""}<ul>${actionsHtml}</ul>`;
         resultBox.style.display = "block";
+        pushHistory(selectedFile.name, data.predicted_class, data.confidence);
       } catch (err) {
         alert(err.message);
       } finally {
@@ -127,6 +215,8 @@
         predictBtn.textContent = "Analyze Leaf";
       }
     });
+
+    renderHistory();
   </script>
 </body>
 </html>
