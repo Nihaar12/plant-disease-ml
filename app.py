@@ -1,21 +1,26 @@
 import io
 import json
 from pathlib import Path
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_from_directory
 from PIL import Image
 import torch
 import torch.nn as nn
 from torchvision import datasets, models, transforms
 
+from src.calibration import load_temperature
 from src.gradcam import generate_gradcam_overlay
+from src.quality_guard import assess_leaf_image
 
 app = Flask(__name__)
 
 MODEL_PATH = Path("outputs/models/best_resnet18.pt")
 TRAIN_DIR = Path("data/splits/train")
 CLASSES_PATH = Path("classes.json")
+TEMP_PATH = Path("outputs/calibration/temperature.json")
+METRICS_DIR = Path("outputs/metrics")
 IMG_SIZE = 224
 CONFIDENCE_THRESHOLD = 60.0
+TOP_K_GRADCAM = 2
 
 TREATMENT_GUIDE = {
     "healthy": {
@@ -148,6 +153,8 @@ else:
     )
     CROPS = {"general": "General / Mixed Crop"}
 
+temperature = load_temperature(TEMP_PATH)
+
 model = models.resnet18(weights=None)
 model.fc = nn.Linear(model.fc.in_features, len(classes))
 model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
@@ -168,7 +175,25 @@ def health():
         "device": str(device),
         "classes_count": len(classes),
         "crops": list(CROPS.keys()),
+        "temperature": temperature,
     })
+
+
+@app.route("/metrics")
+def metrics():
+    comp_path = METRICS_DIR / "comparison.json"
+    if not comp_path.exists():
+        return jsonify({"models": [], "confusion_matrix_url": None})
+    payload = json.loads(comp_path.read_text(encoding="utf-8"))
+    cm_file = payload.get("confusion_matrix_file")
+    cm_exists = bool(cm_file and (METRICS_DIR / cm_file).exists())
+    payload["confusion_matrix_url"] = f"/metrics/assets/{cm_file}" if cm_exists else None
+    return jsonify(payload)
+
+
+@app.route("/metrics/assets/<path:filename>")
+def metrics_asset(filename):
+    return send_from_directory(METRICS_DIR, filename)
 
 
 @app.route("/")
@@ -185,27 +210,37 @@ def predict():
     lang = request.form.get("lang", "en")
     file = request.files["file"]
     img = Image.open(io.BytesIO(file.read())).convert("RGB")
+
+    quality = assess_leaf_image(img)
+    if not quality["ok"]:
+        return jsonify({"error": "Image rejected by quality guard.", "quality": quality}), 422
+
     tensor = tfm(img).unsqueeze(0).to(device)
-
     tensor.requires_grad_(True)
+
     logits = model(tensor)
-    probs = torch.softmax(logits, dim=1)[0].detach().cpu().tolist()
+    scaled_logits = logits / temperature
+    probs = torch.softmax(scaled_logits, dim=1)[0].detach().cpu().tolist()
 
-    pred_idx = int(torch.tensor(probs).argmax().item())
+    ranked = sorted(enumerate(probs), key=lambda x: x[1], reverse=True)
+    pred_idx, top_prob = ranked[0]
     predicted_class = classes[pred_idx]
-    confidence = round(probs[pred_idx] * 100, 2)
+    confidence = round(top_prob * 100, 2)
 
-    gradcam_b64 = generate_gradcam_overlay(
-        model=model,
-        target_layer=model.layer4[-1],
-        tensor=tensor,
-        pil_img=img,
-        class_idx=pred_idx,
-    )
+    gradcam_by_class = {}
+    for cls_idx, _ in ranked[: min(TOP_K_GRADCAM, len(classes))]:
+        cls_name = classes[cls_idx]
+        gradcam_by_class[cls_name] = generate_gradcam_overlay(
+            model=model,
+            target_layer=model.layer4[-1],
+            tensor=tensor,
+            pil_img=img,
+            class_idx=cls_idx,
+        )
 
     results = [
-        {"class": cls, "probability": round(p * 100, 2)}
-        for cls, p in sorted(zip(classes, probs), key=lambda x: x[1], reverse=True)
+        {"class": classes[i], "probability": round(p * 100, 2)}
+        for i, p in ranked
     ]
 
     base_guide = TREATMENT_GUIDE.get(
@@ -236,13 +271,16 @@ def predict():
         "predicted_class": predicted_class,
         "confidence": confidence,
         "low_confidence": confidence < CONFIDENCE_THRESHOLD,
+        "temperature": temperature,
+        "quality": quality,
         "crop": crop,
         "lang": lang,
         "all_probabilities": results,
         "guidance": active_guide,
         "guidance_en": guide_en,
         "guidance_hi": guide_hi,
-        "gradcam_b64": gradcam_b64,
+        "gradcam_b64": gradcam_by_class.get(predicted_class),
+        "gradcam_by_class": gradcam_by_class,
     })
 
 

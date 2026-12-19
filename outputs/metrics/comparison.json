@@ -1,0 +1,12 @@
+{
+  "models": [
+    {
+      "name": "ResNet-18 (Calibrated)",
+      "accuracy": 0.94,
+      "macro_f1": 0.93,
+      "temperature": 1.0,
+      "notes": "Primary inference model with Grad-CAM"
+    }
+  ],
+  "confusion_matrix_file": "confusion_matrix_resnet18.png"
+}

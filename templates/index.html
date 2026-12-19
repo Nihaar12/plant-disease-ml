@@ -24,6 +24,7 @@
       border-radius: 14px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
     }
+    .header-bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
     h1 { margin: 0 0 6px; font-size: 1.5rem; color: #1b5e20; }
     p.sub { margin: 0 0 14px; color: #556b55; font-size: 0.92rem; }
     .net-banner {
@@ -44,7 +45,7 @@
     }
     .lang-toggle { display: flex; gap: 6px; }
     .pill-btn {
-      width: auto; padding: 9px 12px; font-size: 0.85rem;
+      width: auto; padding: 8px 12px; font-size: 0.84rem;
       background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7;
     }
     .pill-btn.active { background: #2e7d32; color: #fff; border-color: #2e7d32; }
@@ -72,7 +73,12 @@
       background: #fff8e1; border-left: 4px solid #f9a825; color: #5d4037;
       padding: 10px 12px; border-radius: 6px; font-size: 0.9rem; margin-bottom: 12px; display: none;
     }
+    .quality-warn {
+      background: #eef5ff; border-left: 4px solid #1565c0; color: #0d3c61;
+      padding: 10px 12px; border-radius: 6px; font-size: 0.88rem; margin-bottom: 12px; display: none;
+    }
     .badge { font-size: 1.15rem; font-weight: 700; color: #1b5e20; margin-bottom: 10px; }
+    .cam-switcher { display: none; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
     .bar-row { margin-bottom: 8px; font-size: 0.9rem; }
     .bar-bg { background: #e8f0e8; border-radius: 6px; overflow: hidden; height: 10px; margin-top: 4px; }
     .bar-fill { background: #2e7d32; height: 100%; }
@@ -85,12 +91,22 @@
     .history-head h2 { margin: 0; font-size: 1rem; color: #2e7d32; }
     .clear-btn { width: auto; padding: 4px 10px; font-size: 0.8rem; background: #6b7c6b; }
     .history-item { display: flex; justify-content: space-between; font-size: 0.86rem; padding: 6px 0; border-bottom: 1px dashed #e3ece3; }
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45);
+      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-card { max-width: 560px; max-height: 85vh; overflow: auto; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>Plant Disease Detection</h1>
-    <p class="sub">Drop 1–5 leaf images for single or plot-level screening with Grad-CAM.</p>
+    <div class="header-bar">
+      <div>
+        <h1>Plant Disease Detection</h1>
+        <p class="sub">Drop 1–5 leaf images for single or plot-level screening with Grad-CAM.</p>
+      </div>
+      <button type="button" class="pill-btn" id="openMetricsBtn">Model Metrics</button>
+    </div>
 
     <div class="net-banner" id="netBanner">You are offline. Saved scan history remains available, but new predictions require network access.</div>
 
@@ -119,10 +135,12 @@
 
     <div id="result">
       <div class="plot-summary" id="plotSummary"></div>
+      <div class="quality-warn" id="qualityBox"></div>
       <div class="warn" id="warnBox">
         Confidence is below 60%. Try a closer, evenly lit leaf photo—especially while using smoke-test weights.
       </div>
       <div class="badge" id="topResult"></div>
+      <div class="cam-switcher" id="camSwitcher"></div>
       <img id="gradcamImg" alt="Grad-CAM heatmap" style="display:none; width:100%; max-height:240px; object-fit:contain; border-radius:8px; margin-bottom:12px; border:1px solid #e0e8e0;" />
       <div id="bars"></div>
       <div class="guide" id="guideBox"></div>
@@ -144,6 +162,16 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="metricsModal">
+    <div class="card modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 style="margin:0; color:#1b5e20;">Model Evaluation & Metrics</h2>
+        <button type="button" class="clear-btn" id="closeMetricsBtn">Close</button>
+      </div>
+      <div id="metricsBody">Loading...</div>
+    </div>
+  </div>
+
   <script>
     const STORAGE_KEY = "plant_disease_history_v1";
     const MAX_BATCH = 5;
@@ -158,8 +186,10 @@
     const predictBtn = document.getElementById("predictBtn");
     const resultBox = document.getElementById("result");
     const plotSummary = document.getElementById("plotSummary");
+    const qualityBox = document.getElementById("qualityBox");
     const warnBox = document.getElementById("warnBox");
     const topResult = document.getElementById("topResult");
+    const camSwitcher = document.getElementById("camSwitcher");
     const gradcamImg = document.getElementById("gradcamImg");
     const bars = document.getElementById("bars");
     const guideBox = document.getElementById("guideBox");
@@ -169,6 +199,10 @@
     const downloadTxtBtn = document.getElementById("downloadTxtBtn");
     const historyList = document.getElementById("historyList");
     const clearHistory = document.getElementById("clearHistory");
+    const openMetricsBtn = document.getElementById("openMetricsBtn");
+    const closeMetricsBtn = document.getElementById("closeMetricsBtn");
+    const metricsModal = document.getElementById("metricsModal");
+    const metricsBody = document.getElementById("metricsBody");
 
     let selectedFiles = [];
     let currentLang = "en";
@@ -233,6 +267,28 @@
       `;
     }
 
+    function renderGradcamSwitcher(camMap, defaultClass) {
+      const keys = Object.keys(camMap || {});
+      if (keys.length > 1) {
+        camSwitcher.style.display = "flex";
+        camSwitcher.innerHTML = keys.map(cls =>
+          `<button type="button" class="pill-btn ${cls === defaultClass ? "active" : ""}" data-cls="${cls}">Grad-CAM: ${cls}</button>`
+        ).join("");
+        camSwitcher.querySelectorAll("button").forEach(btn => {
+          btn.addEventListener("click", () => {
+            camSwitcher.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            const b64 = camMap[btn.dataset.cls];
+            gradcamImg.src = b64 ? `data:image/jpeg;base64,${b64}` : "";
+            gradcamImg.style.display = b64 ? "block" : "none";
+          });
+        });
+      } else {
+        camSwitcher.style.display = "none";
+        camSwitcher.innerHTML = "";
+      }
+    }
+
     dropzone.addEventListener("click", () => fileInput.click());
     dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
     dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
@@ -247,6 +303,30 @@
       localStorage.removeItem(STORAGE_KEY);
       renderHistory();
     });
+
+    openMetricsBtn.addEventListener("click", async () => {
+      metricsModal.style.display = "flex";
+      metricsBody.textContent = "Loading...";
+      try {
+        const res = await fetch("/metrics");
+        const m = await res.json();
+        const rows = (m.models || []).map(r =>
+          `<tr><td>${r.name}</td><td>${(r.accuracy * 100).toFixed(1)}%</td><td>${r.macro_f1}</td><td>T=${r.temperature}</td></tr>`
+        ).join("");
+        metricsBody.innerHTML = `
+          <table class="batch-table" style="display:table;">
+            <tr><th>Model</th><th>Accuracy</th><th>Macro F1</th><th>Calibration</th></tr>
+            ${rows || "<tr><td colspan='4'>No metrics found in outputs/metrics/comparison.json</td></tr>"}
+          </table>
+          ${m.confusion_matrix_url ? `<img src="${m.confusion_matrix_url}" alt="Confusion Matrix" style="width:100%; margin-top:12px; border-radius:8px; border:1px solid #dce6dc;" />` : ""}
+        `;
+      } catch (err) {
+        metricsBody.textContent = err.message;
+      }
+    });
+
+    closeMetricsBtn.addEventListener("click", () => { metricsModal.style.display = "none"; });
+    metricsModal.addEventListener("click", (e) => { if (e.target === metricsModal) metricsModal.style.display = "none"; });
 
     predictBtn.addEventListener("click", async () => {
       if (!selectedFiles.length) return;
@@ -263,7 +343,10 @@
 
           const res = await fetch("/predict", { method: "POST", body: formData });
           const data = await res.json();
-          if (!res.ok) throw new Error(data.error || "Prediction failed");
+          if (!res.ok) {
+            const qMsg = data.quality?.warnings?.length ? ` (${data.quality.warnings.join(" ")})` : "";
+            throw new Error((data.error || "Prediction failed") + qMsg);
+          }
           batchResults.push({ fileName: file.name, data });
         }
 
@@ -286,8 +369,14 @@
           batchTable.style.display = "none";
         }
 
+        const qWarnings = primary.quality?.warnings || [];
+        qualityBox.textContent = qWarnings.length ? `Image checks: ${qWarnings.join(" ")}` : "";
+        qualityBox.style.display = qWarnings.length ? "block" : "none";
+
         warnBox.style.display = primary.low_confidence ? "block" : "none";
-        topResult.textContent = `Prediction: ${primary.predicted_class} (${primary.confidence}%)`;
+        topResult.textContent = `Prediction: ${primary.predicted_class} (${primary.confidence}%) · T=${primary.temperature ?? 1.0}`;
+
+        renderGradcamSwitcher(primary.gradcam_by_class, primary.predicted_class);
         gradcamImg.src = primary.gradcam_b64 ? `data:image/jpeg;base64,${primary.gradcam_b64}` : "";
         gradcamImg.style.display = primary.gradcam_b64 ? "block" : "none";
 
@@ -343,6 +432,7 @@
         `Timestamp: ${lastReport.timestamp}`,
         `Crop: ${lastReport.crop}`,
         `Primary Prediction: ${lastReport.predicted_class} (${lastReport.confidence}%)`,
+        `Temperature Scaling: T=${lastReport.temperature ?? 1.0}`,
         `Batch Leaves Scanned: ${lastReport.batchResults.length}`,
         "",
         `Summary: ${guide?.summary || ""}`,
@@ -375,7 +465,7 @@
         </head><body>
           <h2>Plant Disease Field Advisory Report</h2>
           <p><strong>Timestamp:</strong> ${lastReport.timestamp} | <strong>Crop:</strong> ${lastReport.crop}</p>
-          <p><strong>Prediction:</strong> ${lastReport.predicted_class} (${lastReport.confidence}%)</p>
+          <p><strong>Prediction:</strong> ${lastReport.predicted_class} (${lastReport.confidence}%) · <strong>T:</strong> ${lastReport.temperature ?? 1.0}</p>
           <div>
             ${lastReport.previewSrc ? `<img src="${lastReport.previewSrc}" alt="Leaf preview" />` : ""}
             ${lastReport.gradcamSrc ? `<img src="${lastReport.gradcamSrc}" alt="Grad-CAM" />` : ""}
