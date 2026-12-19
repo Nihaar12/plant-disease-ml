@@ -18,23 +18,41 @@ CONFIDENCE_THRESHOLD = 60.0
 TREATMENT_GUIDE = {
     "healthy": {
         "summary": "No visible disease symptoms detected on this leaf.",
-        "actions": [
-            "Maintain balanced watering and avoid wetting foliage late in the day.",
-            "Keep airflow open between plants and monitor weekly for new spots.",
+        "precautions": [
+            "Inspect leaves weekly—especially lower foliage and undersides—for early spots or discoloration.",
+            "Maintain proper plant spacing for sunlight penetration and airflow.",
+            "Use clean, disinfected pruning tools and certified disease-free seeds or saplings.",
+        ],
+        "measures": [
+            "Continue balanced watering at the soil level and avoid wetting leaves late in the evening.",
+            "Apply balanced organic compost or recommended NPK fertilization based on soil health.",
+            "Keep the field free of weeds that can harbor pests and fungal spores.",
         ],
     },
     "blight": {
-        "summary": "Potential blight pattern detected; isolate affected foliage early.",
-        "actions": [
-            "Prune and remove heavily infected leaves (do not compost diseased debris).",
-            "Switch to drip or base watering and consult local extension/agronomy guidance for fungicide options.",
+        "summary": "Potential blight pattern detected; take prompt steps to protect nearby crops.",
+        "precautions": [
+            "Avoid overhead sprinkler irrigation; keep foliage as dry as possible.",
+            "Do not work in the field when leaves are wet to prevent spreading spores on clothes or tools.",
+            "Rotate crops next season (avoid planting the same host family in the same plot).",
+        ],
+        "measures": [
+            "Prune and safely remove heavily infected leaves or plants (burn or bury—do not compost).",
+            "Switch to drip or base watering and apply mulch to reduce soil splash onto lower leaves.",
+            "Consult your local agricultural extension office or agronomist for approved copper-based or targeted fungicide sprays if spreading.",
         ],
     },
     "leaf_spot": {
-        "summary": "Potential leaf spot lesions detected; limit splash spread.",
-        "actions": [
-            "Remove spotted lower leaves and sanitize pruning tools between plants.",
-            "Improve spacing for faster drying and verify crop-specific treatments with an agronomist.",
+        "summary": "Potential leaf spot lesions detected; limit splash and contact spread.",
+        "precautions": [
+            "Sanitize shears and hands with diluted disinfectant or alcohol between plants.",
+            "Clear fallen infected debris from the soil surface immediately after harvest.",
+            "Ensure good drainage so water does not pool around plant roots.",
+        ],
+        "measures": [
+            "Remove spotted lower leaves to stop upward progression and improve ventilation.",
+            "Avoid excessive nitrogen fertilizer, which produces soft foliage more prone to lesions.",
+            "Consider neem oil (for mild early cases) or crop-specific fungicides recommended by a local agronomist.",
         ],
     },
 }
@@ -99,8 +117,13 @@ def predict():
         predicted_class,
         {
             "summary": "Review leaf symptoms with a local agronomy reference.",
-            "actions": [
-                "Isolate suspect leaves and capture a closer, well-lit photo for verification."
+            "precautions": [
+                "Isolate suspect plants from healthy rows until the issue is confirmed.",
+                "Avoid wetting foliage and disinfect tools after touching affected leaves.",
+            ],
+            "measures": [
+                "Capture a closer, well-lit photo of both the upper and lower leaf surfaces.",
+                "Share the image with a local agricultural extension worker for accurate diagnosis.",
             ],
         },
     )

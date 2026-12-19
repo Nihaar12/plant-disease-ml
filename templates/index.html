@@ -111,7 +111,7 @@
         Confidence is below 60%. Try a closer, evenly lit leaf photo—especially while using smoke-test weights.
       </div>
       <div class="badge" id="topResult"></div>
-      <img id="gradcamImg" alt="Grad-CAM heatmap" style="display:none; width:100%; max-height:240px; object-fit:contain; border-radius:8px; margin-bottom:12px;" />
+      <img id="gradcamImg" alt="Grad-CAM heatmap" style="display:none; width:100%; max-height:240px; object-fit:contain; border-radius:8px; margin-bottom:12px; border:1px solid #e0e8e0;" />
       <div id="bars"></div>
       <div class="guide" id="guideBox"></div>
     </div>
@@ -134,6 +134,7 @@
     const resultBox = document.getElementById("result");
     const warnBox = document.getElementById("warnBox");
     const topResult = document.getElementById("topResult");
+    const gradcamImg = document.getElementById("gradcamImg");
     const bars = document.getElementById("bars");
     const guideBox = document.getElementById("guideBox");
     const historyList = document.getElementById("historyList");
@@ -198,9 +199,10 @@
 
         warnBox.style.display = data.low_confidence ? "block" : "none";
         topResult.textContent = `Prediction: ${data.predicted_class} (${data.confidence}%)`;
-        const gradcamImg = document.getElementById("gradcamImg");
-gradcamImg.src = data.gradcam_b64 ? `data:image/jpeg;base64,${data.gradcam_b64}` : "";
-gradcamImg.style.display = data.gradcam_b64 ? "block" : "none";
+
+        gradcamImg.src = data.gradcam_b64 ? `data:image/jpeg;base64,${data.gradcam_b64}` : "";
+        gradcamImg.style.display = data.gradcam_b64 ? "block" : "none";
+
         bars.innerHTML = data.all_probabilities.map(item => `
           <div class="bar-row">
             <strong>${item.class}</strong> — ${item.probability}%
@@ -208,8 +210,21 @@ gradcamImg.style.display = data.gradcam_b64 ? "block" : "none";
           </div>
         `).join("");
 
-        const actionsHtml = (data.guidance?.actions || []).map(a => `<li>${a}</li>`).join("");
-        guideBox.innerHTML = `<strong>Care Guidance:</strong> ${data.guidance?.summary || ""}<ul>${actionsHtml}</ul>`;
+        const precautionsHtml = (data.guidance?.precautions || [])
+          .map(p => `<li>${p}</li>`)
+          .join("");
+        const measuresHtml = (data.guidance?.measures || [])
+          .map(m => `<li>${m}</li>`)
+          .join("");
+
+        guideBox.innerHTML = `
+          <strong>Farmer Advisory:</strong> ${data.guidance?.summary || ""}
+          <div style="margin-top:8px;"><strong>Precautions (Prevention):</strong><ul>${precautionsHtml}</ul></div>
+          <div style="margin-top:8px;"><strong>Recommended Measures (Action):</strong><ul>${measuresHtml}</ul></div>
+          <div style="margin-top:8px; font-size:0.8rem; color:#556b55;">
+            Note: Confirm crop-specific labels, intervals, and dosages with a local agronomist or extension officer.
+          </div>
+        `;
         resultBox.style.display = "block";
         pushHistory(selectedFile.name, data.predicted_class, data.confidence);
       } catch (err) {
