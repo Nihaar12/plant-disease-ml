@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2e7d32" />
+  <link rel="manifest" href="/static/manifest.json" />
   <title>Plant Disease Detection</title>
   <style>
     body {
@@ -11,126 +13,112 @@
       color: #1f2d1f;
       display: flex;
       justify-content: center;
-      padding: 36px 16px;
+      padding: 32px 16px;
       margin: 0;
     }
     .card {
       background: #ffffff;
-      max-width: 580px;
+      max-width: 640px;
       width: 100%;
       padding: 28px;
       border-radius: 14px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
     }
     h1 { margin: 0 0 6px; font-size: 1.5rem; color: #1b5e20; }
-    p.sub { margin: 0 0 18px; color: #556b55; font-size: 0.92rem; }
-    .crop-label {
-      display: block;
-      font-size: 0.88rem;
-      font-weight: 600;
-      margin-bottom: 6px;
-      color: #2e7d32;
-    }
-    .crop-select {
-      width: 100%;
-      padding: 9px 10px;
+    p.sub { margin: 0 0 14px; color: #556b55; font-size: 0.92rem; }
+    .net-banner {
+      display: none;
+      background: #fff3cd;
+      color: #664d03;
+      border: 1px solid #ffecb5;
       border-radius: 8px;
-      border: 1px solid #c8dcc8;
-      margin-bottom: 14px;
-      background: #fff;
-      color: #1f2d1f;
-      font-size: 0.94rem;
+      padding: 8px 12px;
+      font-size: 0.86rem;
+      margin-bottom: 12px;
     }
+    .row-2 { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; margin-bottom: 14px; }
+    .crop-label { display: block; font-size: 0.88rem; font-weight: 600; margin-bottom: 6px; color: #2e7d32; }
+    .crop-select {
+      width: 100%; padding: 9px 10px; border-radius: 8px;
+      border: 1px solid #c8dcc8; background: #fff; color: #1f2d1f; font-size: 0.94rem;
+    }
+    .lang-toggle { display: flex; gap: 6px; }
+    .pill-btn {
+      width: auto; padding: 9px 12px; font-size: 0.85rem;
+      background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7;
+    }
+    .pill-btn.active { background: #2e7d32; color: #fff; border-color: #2e7d32; }
     .dropzone {
-      border: 2px dashed #81c784;
-      background: #f9fcf9;
-      border-radius: 10px;
-      padding: 22px;
-      text-align: center;
-      cursor: pointer;
-      margin-bottom: 14px;
-      transition: background 0.15s, border-color 0.15s;
+      border: 2px dashed #81c784; background: #f9fcf9; border-radius: 10px;
+      padding: 20px; text-align: center; cursor: pointer; margin-bottom: 14px;
     }
     .dropzone.dragover { background: #e8f5e9; border-color: #1b5e20; }
+    .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 14px; }
+    .thumbs img { width: 100%; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid #dce6dc; }
     button {
-      width: 100%;
-      padding: 11px;
-      background: #2e7d32;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
+      width: 100%; padding: 11px; background: #2e7d32; color: #fff;
+      border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer;
     }
     button:hover { background: #1b5e20; }
     button:disabled { background: #9db89e; cursor: not-allowed; }
-    #preview {
-      display: none;
-      width: 100%;
-      max-height: 230px;
-      object-fit: contain;
-      border-radius: 8px;
-      margin-bottom: 14px;
-      border: 1px solid #e0e8e0;
-    }
+    .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .secondary-btn { width: auto; flex: 1; min-width: 140px; padding: 9px 12px; font-size: 0.9rem; background: #37474f; }
     #result { margin-top: 20px; display: none; }
+    .plot-summary {
+      background: #e8f5e9; border-left: 4px solid #2e7d32;
+      padding: 10px 12px; border-radius: 6px; font-size: 0.92rem; margin-bottom: 12px; display: none;
+    }
     .warn {
-      background: #fff8e1;
-      border-left: 4px solid #f9a825;
-      color: #5d4037;
-      padding: 10px 12px;
-      border-radius: 6px;
-      font-size: 0.9rem;
-      margin-bottom: 12px;
-      display: none;
+      background: #fff8e1; border-left: 4px solid #f9a825; color: #5d4037;
+      padding: 10px 12px; border-radius: 6px; font-size: 0.9rem; margin-bottom: 12px; display: none;
     }
     .badge { font-size: 1.15rem; font-weight: 700; color: #1b5e20; margin-bottom: 10px; }
     .bar-row { margin-bottom: 8px; font-size: 0.9rem; }
     .bar-bg { background: #e8f0e8; border-radius: 6px; overflow: hidden; height: 10px; margin-top: 4px; }
     .bar-fill { background: #2e7d32; height: 100%; }
-    .guide {
-      margin-top: 14px;
-      background: #f4f9f4;
-      padding: 12px 14px;
-      border-radius: 8px;
-      font-size: 0.9rem;
-    }
+    .guide { margin-top: 14px; background: #f4f9f4; padding: 12px 14px; border-radius: 8px; font-size: 0.9rem; }
     .guide ul { margin: 6px 0 0; padding-left: 18px; }
+    .batch-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.86rem; }
+    .batch-table th, .batch-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e3ece3; }
     .history { margin-top: 24px; border-top: 1px solid #e3ece3; padding-top: 16px; }
     .history-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .history-head h2 { margin: 0; font-size: 1rem; color: #2e7d32; }
     .clear-btn { width: auto; padding: 4px 10px; font-size: 0.8rem; background: #6b7c6b; }
-    .history-item {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.86rem;
-      padding: 6px 0;
-      border-bottom: 1px dashed #e3ece3;
-    }
+    .history-item { display: flex; justify-content: space-between; font-size: 0.86rem; padding: 6px 0; border-bottom: 1px dashed #e3ece3; }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>Plant Disease Detection</h1>
-    <p class="sub">Drag and drop or choose a leaf image to analyze with ResNet-18.</p>
+    <p class="sub">Drop 1–5 leaf images for single or plot-level screening with Grad-CAM.</p>
 
-    <label for="cropSelect" class="crop-label">Crop Type</label>
-    <select id="cropSelect" class="crop-select">
-      {% for key, label in crops.items() %}
-        <option value="{{ key }}">{{ label }}</option>
-      {% endfor %}
-    </select>
+    <div class="net-banner" id="netBanner">You are offline. Saved scan history remains available, but new predictions require network access.</div>
 
-    <div class="dropzone" id="dropzone">
-      <strong>Drop a leaf image here</strong> or click to browse (JPG/PNG)
-      <input type="file" id="fileInput" accept="image/*" hidden />
+    <div class="row-2">
+      <div>
+        <label for="cropSelect" class="crop-label">Crop Type</label>
+        <select id="cropSelect" class="crop-select">
+          {% for key, label in crops.items() %}
+            <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="lang-toggle" role="group" aria-label="Advisory language">
+        <button type="button" class="pill-btn active" id="langEn">EN</button>
+        <button type="button" class="pill-btn" id="langHi">हिन्दी</button>
+      </div>
     </div>
 
-    <img id="preview" alt="Leaf preview" />
-    <button id="predictBtn" disabled>Analyze Leaf</button>
+    <div class="dropzone" id="dropzone">
+      <strong>Drop 1–5 leaf images here</strong> or click to browse (JPG/PNG)
+      <input type="file" id="fileInput" accept="image/*" multiple hidden />
+    </div>
+
+    <div class="thumbs" id="thumbs"></div>
+    <button id="predictBtn" disabled>Analyze Leaf / Plot</button>
 
     <div id="result">
+      <div class="plot-summary" id="plotSummary"></div>
       <div class="warn" id="warnBox">
         Confidence is below 60%. Try a closer, evenly lit leaf photo—especially while using smoke-test weights.
       </div>
@@ -138,6 +126,13 @@
       <img id="gradcamImg" alt="Grad-CAM heatmap" style="display:none; width:100%; max-height:240px; object-fit:contain; border-radius:8px; margin-bottom:12px; border:1px solid #e0e8e0;" />
       <div id="bars"></div>
       <div class="guide" id="guideBox"></div>
+      <table class="batch-table" id="batchTable" style="display:none;"></table>
+
+      <div class="actions-row">
+        <button type="button" class="secondary-btn" id="speakBtn">Listen Advisory</button>
+        <button type="button" class="secondary-btn" id="downloadPdfBtn">Download Advisory (PDF)</button>
+        <button type="button" class="secondary-btn" id="downloadTxtBtn">Download .TXT</button>
+      </div>
     </div>
 
     <div class="history">
@@ -151,27 +146,55 @@
 
   <script>
     const STORAGE_KEY = "plant_disease_history_v1";
+    const MAX_BATCH = 5;
+
+    const netBanner = document.getElementById("netBanner");
     const cropSelect = document.getElementById("cropSelect");
+    const langEn = document.getElementById("langEn");
+    const langHi = document.getElementById("langHi");
     const dropzone = document.getElementById("dropzone");
     const fileInput = document.getElementById("fileInput");
-    const preview = document.getElementById("preview");
+    const thumbs = document.getElementById("thumbs");
     const predictBtn = document.getElementById("predictBtn");
     const resultBox = document.getElementById("result");
+    const plotSummary = document.getElementById("plotSummary");
     const warnBox = document.getElementById("warnBox");
     const topResult = document.getElementById("topResult");
     const gradcamImg = document.getElementById("gradcamImg");
     const bars = document.getElementById("bars");
     const guideBox = document.getElementById("guideBox");
+    const batchTable = document.getElementById("batchTable");
+    const speakBtn = document.getElementById("speakBtn");
+    const downloadPdfBtn = document.getElementById("downloadPdfBtn");
+    const downloadTxtBtn = document.getElementById("downloadTxtBtn");
     const historyList = document.getElementById("historyList");
     const clearHistory = document.getElementById("clearHistory");
 
-    let selectedFile = null;
+    let selectedFiles = [];
+    let currentLang = "en";
+    let lastReport = null;
 
-    function setFile(file) {
-      if (!file || !file.type.startsWith("image/")) return;
-      selectedFile = file;
-      preview.src = URL.createObjectURL(file);
-      preview.style.display = "block";
+    function updateNetState() {
+      netBanner.style.display = navigator.onLine ? "none" : "block";
+    }
+    window.addEventListener("online", updateNetState);
+    window.addEventListener("offline", updateNetState);
+    updateNetState();
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      langEn.classList.toggle("active", lang === "en");
+      langHi.classList.toggle("active", lang === "hi");
+      if (lastReport) renderAdvisory(lastReport);
+    }
+    langEn.addEventListener("click", () => setLanguage("en"));
+    langHi.addEventListener("click", () => setLanguage("hi"));
+
+    function setFiles(fileList) {
+      const valid = Array.from(fileList || []).filter(f => f.type.startsWith("image/")).slice(0, MAX_BATCH);
+      if (!valid.length) return;
+      selectedFiles = valid;
+      thumbs.innerHTML = valid.map(f => `<img src="${URL.createObjectURL(f)}" alt="${f.name}" />`).join("");
       predictBtn.disabled = false;
       resultBox.style.display = "none";
     }
@@ -194,15 +217,31 @@
       renderHistory();
     }
 
+    function renderAdvisory(report) {
+      const guide = currentLang === "hi" ? (report.guidance_hi || report.guidance) : (report.guidance_en || report.guidance);
+      const precautionsHtml = (guide?.precautions || []).map(p => `<li>${p}</li>`).join("");
+      const measuresHtml = (guide?.measures || []).map(m => `<li>${m}</li>`).join("");
+      const note = currentLang === "hi"
+        ? "नोट: फसल के अनुसार मात्रा और अंतराल की पुष्टि स्थानीय कृषि विशेषज्ञ से करें।"
+        : "Note: Confirm crop-specific labels, intervals, and dosages with a local agronomist or extension officer.";
+
+      guideBox.innerHTML = `
+        <strong>${currentLang === "hi" ? "किसान सलाह:" : "Farmer Advisory:"}</strong> ${guide?.summary || ""}
+        <div style="margin-top:8px;"><strong>${currentLang === "hi" ? "सावधानियां:" : "Precautions (Prevention):"}</strong><ul>${precautionsHtml}</ul></div>
+        <div style="margin-top:8px;"><strong>${currentLang === "hi" ? "सुझावित उपाय:" : "Recommended Measures (Action):"}</strong><ul>${measuresHtml}</ul></div>
+        <div style="margin-top:8px; font-size:0.8rem; color:#556b55;">${note}</div>
+      `;
+    }
+
     dropzone.addEventListener("click", () => fileInput.click());
     dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
     dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
     dropzone.addEventListener("drop", (e) => {
       e.preventDefault();
       dropzone.classList.remove("dragover");
-      setFile(e.dataTransfer.files[0]);
+      setFiles(e.dataTransfer.files);
     });
-    fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
+    fileInput.addEventListener("change", () => setFiles(fileInput.files));
 
     clearHistory.addEventListener("click", () => {
       localStorage.removeItem(STORAGE_KEY);
@@ -210,55 +249,144 @@
     });
 
     predictBtn.addEventListener("click", async () => {
-      if (!selectedFile) return;
+      if (!selectedFiles.length) return;
       predictBtn.disabled = true;
-      predictBtn.textContent = "Analyzing...";
+      predictBtn.textContent = `Analyzing (${selectedFiles.length})...`;
 
-      const formData = new FormData();
-      formData.append("file", selectedFile);
-      formData.append("crop", cropSelect.value);
-
+      const batchResults = [];
       try {
-        const res = await fetch("/predict", { method: "POST", body: formData });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Prediction failed");
+        for (const file of selectedFiles) {
+          const formData = new FormData();
+          formData.append("file", file);
+          formData.append("crop", cropSelect.value);
+          formData.append("lang", currentLang);
 
-        warnBox.style.display = data.low_confidence ? "block" : "none";
-        topResult.textContent = `Prediction: ${data.predicted_class} (${data.confidence}%)`;
+          const res = await fetch("/predict", { method: "POST", body: formData });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Prediction failed");
+          batchResults.push({ fileName: file.name, data });
+        }
 
-        gradcamImg.src = data.gradcam_b64 ? `data:image/jpeg;base64,${data.gradcam_b64}` : "";
-        gradcamImg.style.display = data.gradcam_b64 ? "block" : "none";
+        const primary = batchResults[0].data;
+        const total = batchResults.length;
+        const infectedCount = batchResults.filter(r => r.data.predicted_class !== "healthy").length;
+        const pct = Math.round((infectedCount / total) * 100);
 
-        bars.innerHTML = data.all_probabilities.map(item => `
+        if (total > 1) {
+          const topDisease = batchResults.map(r => r.data.predicted_class).find(c => c !== "healthy") || "healthy";
+          plotSummary.textContent = `${infectedCount} of ${total} leaves show non-healthy signs (${pct}% plot incidence; primary: ${topDisease}) — prioritize field inspection.`;
+          plotSummary.style.display = "block";
+          batchTable.style.display = "table";
+          batchTable.innerHTML = `
+            <tr><th>Leaf</th><th>Prediction</th><th>Confidence</th></tr>
+            ${batchResults.map(r => `<tr><td>${r.fileName}</td><td>${r.data.predicted_class}</td><td>${r.data.confidence}%</td></tr>`).join("")}
+          `;
+        } else {
+          plotSummary.style.display = "none";
+          batchTable.style.display = "none";
+        }
+
+        warnBox.style.display = primary.low_confidence ? "block" : "none";
+        topResult.textContent = `Prediction: ${primary.predicted_class} (${primary.confidence}%)`;
+        gradcamImg.src = primary.gradcam_b64 ? `data:image/jpeg;base64,${primary.gradcam_b64}` : "";
+        gradcamImg.style.display = primary.gradcam_b64 ? "block" : "none";
+
+        bars.innerHTML = primary.all_probabilities.map(item => `
           <div class="bar-row">
             <strong>${item.class}</strong> — ${item.probability}%
             <div class="bar-bg"><div class="bar-fill" style="width:${item.probability}%"></div></div>
           </div>
         `).join("");
 
-        const precautionsHtml = (data.guidance?.precautions || [])
-          .map(p => `<li>${p}</li>`)
-          .join("");
-        const measuresHtml = (data.guidance?.measures || [])
-          .map(m => `<li>${m}</li>`)
-          .join("");
+        lastReport = {
+          timestamp: new Date().toLocaleString(),
+          crop: cropSelect.options[cropSelect.selectedIndex].text,
+          previewSrc: thumbs.querySelector("img")?.src || "",
+          gradcamSrc: gradcamImg.src || "",
+          batchResults,
+          ...primary,
+        };
 
-        guideBox.innerHTML = `
-          <strong>Farmer Advisory:</strong> ${data.guidance?.summary || ""}
-          <div style="margin-top:8px;"><strong>Precautions (Prevention):</strong><ul>${precautionsHtml}</ul></div>
-          <div style="margin-top:8px;"><strong>Recommended Measures (Action):</strong><ul>${measuresHtml}</ul></div>
-          <div style="margin-top:8px; font-size:0.8rem; color:#556b55;">
-            Note: Confirm crop-specific labels, intervals, and dosages with a local agronomist or extension officer.
-          </div>
-        `;
+        renderAdvisory(lastReport);
         resultBox.style.display = "block";
-        pushHistory(`${selectedFile.name} [${data.crop || cropSelect.value}]`, data.predicted_class, data.confidence);
+
+        for (const r of batchResults) {
+          pushHistory(`${r.fileName} [${r.data.crop || cropSelect.value}]`, r.data.predicted_class, r.data.confidence);
+        }
       } catch (err) {
         alert(err.message);
       } finally {
         predictBtn.disabled = false;
-        predictBtn.textContent = "Analyze Leaf";
+        predictBtn.textContent = "Analyze Leaf / Plot";
       }
+    });
+
+    speakBtn.addEventListener("click", () => {
+      if (!lastReport || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const guide = currentLang === "hi" ? (lastReport.guidance_hi || lastReport.guidance) : (lastReport.guidance_en || lastReport.guidance);
+      const text = [
+        guide?.summary || "",
+        "Precautions: " + (guide?.precautions || []).join(". "),
+        "Measures: " + (guide?.measures || []).join(". "),
+      ].join(". ");
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = currentLang === "hi" ? "hi-IN" : "en-IN";
+      window.speechSynthesis.speak(utter);
+    });
+
+    function buildTextReport() {
+      if (!lastReport) return "";
+      const guide = currentLang === "hi" ? (lastReport.guidance_hi || lastReport.guidance) : (lastReport.guidance_en || lastReport.guidance);
+      const lines = [
+        "PLANT DISEASE FIELD ADVISORY REPORT",
+        `Timestamp: ${lastReport.timestamp}`,
+        `Crop: ${lastReport.crop}`,
+        `Primary Prediction: ${lastReport.predicted_class} (${lastReport.confidence}%)`,
+        `Batch Leaves Scanned: ${lastReport.batchResults.length}`,
+        "",
+        `Summary: ${guide?.summary || ""}`,
+        "Precautions:",
+        ...(guide?.precautions || []).map(p => `- ${p}`),
+        "Recommended Measures:",
+        ...(guide?.measures || []).map(m => `- ${m}`),
+      ];
+      return lines.join("\n");
+    }
+
+    downloadTxtBtn.addEventListener("click", () => {
+      const txt = buildTextReport();
+      if (!txt) return;
+      const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `field-advisory-${Date.now()}.txt`;
+      a.click();
+    });
+
+    downloadPdfBtn.addEventListener("click", () => {
+      if (!lastReport) return;
+      const guide = currentLang === "hi" ? (lastReport.guidance_hi || lastReport.guidance) : (lastReport.guidance_en || lastReport.guidance);
+      const win = window.open("", "_blank");
+      if (!win) return;
+      win.document.write(`
+        <html><head><title>Field Advisory Report</title>
+        <style>body{font-family:sans-serif;padding:24px;color:#1f2d1f;} img{max-height:220px;margin-right:12px;border:1px solid #ccc;}</style>
+        </head><body>
+          <h2>Plant Disease Field Advisory Report</h2>
+          <p><strong>Timestamp:</strong> ${lastReport.timestamp} | <strong>Crop:</strong> ${lastReport.crop}</p>
+          <p><strong>Prediction:</strong> ${lastReport.predicted_class} (${lastReport.confidence}%)</p>
+          <div>
+            ${lastReport.previewSrc ? `<img src="${lastReport.previewSrc}" alt="Leaf preview" />` : ""}
+            ${lastReport.gradcamSrc ? `<img src="${lastReport.gradcamSrc}" alt="Grad-CAM" />` : ""}
+          </div>
+          <p><strong>Summary:</strong> ${guide?.summary || ""}</p>
+          <h3>Precautions</h3><ul>${(guide?.precautions || []).map(p => `<li>${p}</li>`).join("")}</ul>
+          <h3>Recommended Measures</h3><ul>${(guide?.measures || []).map(m => `<li>${m}</li>`).join("")}</ul>
+          <script>window.onload = () => { window.print(); };<\/script>
+        </body></html>
+      `);
+      win.document.close();
     });
 
     renderHistory();

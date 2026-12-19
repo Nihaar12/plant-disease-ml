@@ -97,6 +97,43 @@ CROP_OVERRIDES = {
     },
 }
 
+HINDI_OVERRIDES = {
+    "healthy": {
+        "summary": "इस पत्ती पर रोग के स्पष्ट लक्षण नहीं दिखे हैं।",
+        "precautions": [
+            "हर सप्ताह निचली पत्तियों और उनके पीछे के हिस्से की जांच करें।",
+            "हवा और धूप के लिए पौधों के बीच उचित दूरी रखें।",
+            "साफ, कीटाणुरहित औजार और प्रमाणित बीज/पौध उपयोग करें।",
+        ],
+        "measures": [
+            "जड़ के पास संतुलित सिंचाई करें; शाम को पत्तियों पर पानी न डालें।",
+            "मिट्टी के अनुसार संतुलित खाद/कम्पोस्ट दें और खरपतवार हटाएं।",
+        ],
+    },
+    "blight": {
+        "summary": "झुलसा (blight) जैसे लक्षण संभावित हैं; पास की फसल बचाने के लिए तुरंत कदम उठाएं।",
+        "precautions": [
+            "फव्वारा (स्प्रिंकलर) सिंचाई से बचें और पत्तियों को सूखा रखें।",
+            "पत्तियां गीली हों तब खेत में काम न करें; अगले मौसम में फसल चक्र अपनाएं।",
+        ],
+        "measures": [
+            "अधिक संक्रमित पत्तियों या पौधों को हटाकर नष्ट करें (कम्पोस्ट न करें)।",
+            "ड्रिप/आधार सिंचाई और मल्चिंग अपनाएं; स्थानीय कृषि केंद्र/विशेषज्ञ से दवा की पुष्टि करें।",
+        ],
+    },
+    "leaf_spot": {
+        "summary": "पत्ती धब्बा (leaf spot) जैसे लक्षण संभावित हैं; फैलाव रोकें।",
+        "precautions": [
+            "कटाई के औजारों को हर पौधे के बाद सैनिटाइज़ करें।",
+            "गिरे हुए संक्रमित अवशेष हटाएं और जल-निकासी दुरुस्त रखें।",
+        ],
+        "measures": [
+            "निचली दागदार पत्तियां हटाएं और अत्यधिक नाइट्रोजन से बचें।",
+            "शुरुआती स्थिति में नीम तेल या विशेषज्ञ द्वारा अनुमोदित उपाय अपनाएं।",
+        ],
+    },
+}
+
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 if CLASSES_PATH.exists():
@@ -124,6 +161,16 @@ tfm = transforms.Compose([
 ])
 
 
+@app.route("/health")
+def health():
+    return jsonify({
+        "status": "ok",
+        "device": str(device),
+        "classes_count": len(classes),
+        "crops": list(CROPS.keys()),
+    })
+
+
 @app.route("/")
 def index():
     return render_template("index.html", crops=CROPS)
@@ -135,6 +182,7 @@ def predict():
         return jsonify({"error": "No image uploaded."}), 400
 
     crop = request.form.get("crop", "general")
+    lang = request.form.get("lang", "en")
     file = request.files["file"]
     img = Image.open(io.BytesIO(file.read())).convert("RGB")
     tensor = tfm(img).unsqueeze(0).to(device)
@@ -175,19 +223,25 @@ def predict():
         },
     )
     override = CROP_OVERRIDES.get((crop, predicted_class))
-    guide = {
+    guide_en = {
         "summary": (override or base_guide)["summary"],
         "precautions": (override or base_guide)["precautions"],
         "measures": (override or base_guide)["measures"],
     }
+
+    guide_hi = HINDI_OVERRIDES.get(predicted_class, guide_en)
+    active_guide = guide_hi if lang == "hi" else guide_en
 
     return jsonify({
         "predicted_class": predicted_class,
         "confidence": confidence,
         "low_confidence": confidence < CONFIDENCE_THRESHOLD,
         "crop": crop,
+        "lang": lang,
         "all_probabilities": results,
-        "guidance": guide,
+        "guidance": active_guide,
+        "guidance_en": guide_en,
+        "guidance_hi": guide_hi,
         "gradcam_b64": gradcam_b64,
     })
 
