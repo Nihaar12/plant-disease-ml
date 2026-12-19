@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plant Disease Detection</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f3f7f3;
+      color: #1f2d1f;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+      margin: 0;
+    }
+    .card {
+      background: #ffffff;
+      max-width: 520px;
+      width: 100%;
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; color: #1b5e20; }
+    p.sub { margin: 0 0 20px; color: #556b55; font-size: 0.92rem; }
+    input[type="file"] { width: 100%; margin-bottom: 16px; }
+    button {
+      width: 100%;
+      padding: 11px;
+      background: #2e7d32;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #1b5e20; }
+    button:disabled { background: #9db89e; cursor: not-allowed; }
+    #preview {
+      display: none;
+      width: 100%;
+      max-height: 240px;
+      object-fit: contain;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      border: 1px solid #e0e8e0;
+    }
+    #result { margin-top: 20px; display: none; }
+    .badge {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #1b5e20;
+      margin-bottom: 12px;
+    }
+    .bar-row { margin-bottom: 8px; font-size: 0.9rem; }
+    .bar-bg {
+      background: #e8f0e8;
+      border-radius: 6px;
+      overflow: hidden;
+      height: 10px;
+      margin-top: 4px;
+    }
+    .bar-fill { background: #2e7d32; height: 100%; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Plant Disease Detection</h1>
+    <p class="sub">Upload a leaf image to classify it using ResNet-18.</p>
+
+    <input type="file" id="fileInput" accept="image/*" />
+    <img id="preview" alt="Leaf preview" />
+    <button id="predictBtn" disabled>Analyze Leaf</button>
+
+    <div id="result">
+      <div class="badge" id="topResult"></div>
+      <div id="bars"></div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const preview = document.getElementById("preview");
+    const predictBtn = document.getElementById("predictBtn");
+    const resultBox = document.getElementById("result");
+    const topResult = document.getElementById("topResult");
+    const bars = document.getElementById("bars");
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+      predictBtn.disabled = false;
+      resultBox.style.display = "none";
+    });
+
+    predictBtn.addEventListener("click", async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      predictBtn.disabled = true;
+      predictBtn.textContent = "Analyzing...";
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      try {
+        const res = await fetch("/predict", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Prediction failed");
+
+        topResult.textContent = `Prediction: ${data.predicted_class} (${data.confidence}%)`;
+        bars.innerHTML = data.all_probabilities.map(item => `
+          <div class="bar-row">
+            <strong>${item.class}</strong> — ${item.probability}%
+            <div class="bar-bg"><div class="bar-fill" style="width:${item.probability}%"></div></div>
+          </div>
+        `).join("");
+        resultBox.style.display = "block";
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        predictBtn.disabled = false;
+        predictBtn.textContent = "Analyze Leaf";
+      }
+    });
+  </script>
+</body>
+</html>
