@@ -1,0 +1,64 @@
+{
+ "classes": [
+  "blight",
+  "healthy",
+  "leaf_spot"
+ ],
+ "pretty": {
+  "blight": "Blight",
+  "healthy": "Healthy",
+  "leaf_spot": "Leaf Spot"
+ },
+ "cnn": {
+  "accuracy": 0.9733333333333334,
+  "macro_f1": 0.9732414533739037,
+  "report": {
+   "blight": {
+    "precision": 0.9605263157894737,
+    "recall": 0.9733333333333334,
+    "f1-score": 0.9668874172185431,
+    "support": 150.0
+   },
+   "healthy": {
+    "precision": 0.9868421052631579,
+    "recall": 1.0,
+    "f1-score": 0.9933774834437086,
+    "support": 150.0
+   },
+   "leaf_spot": {
+    "precision": 0.9726027397260274,
+    "recall": 0.9466666666666667,
+    "f1-score": 0.9594594594594594,
+    "support": 150.0
+   }
+  }
+ },
+ "rf": {
+  "accuracy": 0.9022222222222223,
+  "macro_f1": 0.9028668313920054
+ },
+ "cm": [
+  [
+   146,
+   0,
+   4
+  ],
+  [
+   0,
+   150,
+   0
+  ],
+  [
+   6,
+   2,
+   142
+  ]
+ ],
+ "temperature": 0.8689985275268555,
+ "img_size": 128,
+ "epochs": 18,
+ "train_minutes": 17,
+ "params_m": 11.2,
+ "total_images": 3000,
+ "best_val": 0.9755555555555555
+}

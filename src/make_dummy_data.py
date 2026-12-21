@@ -1,11 +1,20 @@
+"""
+make_dummy_data.py - OPTIONAL: make fake leaf pictures to test the pipeline.
+
+Run:  python -m src.make_dummy_data
+
+Draws simple green ellipses with brown/yellow spots into data/raw/ so you can
+check that every step runs end-to-end without downloading the real dataset.
+(The real project uses PlantVillage photos instead.)
+"""
 import random
-from pathlib import Path
 from PIL import Image, ImageDraw
 
-OUT_DIR = Path("data/raw")
+from src.config import DATA_RAW_DIR, SEED
+
+OUT_DIR = DATA_RAW_DIR
 IMAGES_PER_CLASS = 30
-IMG_SIZE = 224
-SEED = 42
+IMG_SIZE = 224          # size of the fake pictures (they are resized later anyway)
 
 CLASSES = {
     "healthy":   {"leaf": (45, 145, 55),  "spot": (75, 175, 80),  "spots": 0},

@@ -2,10 +2,16 @@
   "models": [
     {
       "name": "ResNet-18 (Calibrated)",
-      "accuracy": 0.94,
-      "macro_f1": 0.93,
-      "temperature": 1.0,
+      "accuracy": 0.9733,
+      "macro_f1": 0.9732,
+      "temperature": 0.869,
       "notes": "Primary inference model with Grad-CAM"
+    },
+    {
+      "name": "RGB Histogram + Random Forest",
+      "accuracy": 0.9022,
+      "macro_f1": 0.9029,
+      "notes": "Baseline"
     }
   ],
   "confusion_matrix_file": "confusion_matrix_resnet18.png"

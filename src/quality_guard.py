@@ -1,3 +1,21 @@
+"""
+quality_guard.py - "is this photo really a leaf?" (runs BEFORE the CNN).
+
+The CNN always answers one of its 3 classes, even for a photo of a face or
+the sky. So first we check the photo with simple colour rules (HSV colours):
+  * green_ratio     - share of pixels that are leaf-green
+  * foliage_ratio   - green + brown/amber (diseased leaf) pixels
+  * water_sky_ratio - share of blue/cyan pixels
+  * skin_ratio      - share of skin-coloured pixels
+plus brightness, blur and size checks.
+
+Blocking rules (photo is rejected):
+  * skin  > 12% and green   < 5%   -> "human/skin detected"
+  * sky   > 25% and foliage < 12%  -> "water/sky scene"
+  * green < 6%  and foliage < 10%  -> "not enough leaf"
+  * smaller than 64 px
+Dark / bright / blurry photos only get a warning.
+"""
 import numpy as np
 from PIL import Image
 
@@ -7,7 +25,7 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
     w, h = rgb.size
     aspect_ratio = max(w / max(h, 1), h / max(w, 1))
 
-    resized = rgb.resize((224, 224))
+    resized = rgb.resize((224, 224))   # fixed size for the colour checks (not the CNN size)
     arr = np.asarray(resized, dtype=np.float32)
     r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
 
@@ -48,6 +66,7 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
     water_sky_ratio = float(cool_sky_water_mask.mean())
     skin_ratio = float(skin_mask.mean())
 
+    # ---------------- decide: warn only, or block the photo
     warnings = []
     block_inference = False
     is_valid_leaf = True
@@ -68,17 +87,17 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
     if blur_score < 40.0:
         warnings.append("Image is too blurry; refocus on the leaf.")
 
-    if skin_ratio > 0.12 and green_ratio < 0.22:
+    if skin_ratio > 0.12 and green_ratio < 0.05:
         is_valid_leaf = False
         warnings.append("Not a valid leaf image: human/skin region detected.")
         if strict_leaf_guard:
             block_inference = True
-    elif water_sky_ratio > 0.25 and green_ratio < 0.25:
+    elif water_sky_ratio > 0.25 and foliage_ratio < 0.12:
         is_valid_leaf = False
         warnings.append("Not a valid leaf image: water/sky/non-foliage scene detected.")
         if strict_leaf_guard:
             block_inference = True
-    elif green_ratio < 0.12 and foliage_ratio < 0.22:
+    elif green_ratio < 0.06 and foliage_ratio < 0.10:
         is_valid_leaf = False
         warnings.append("Not a valid leaf image: insufficient leaf/foliage coverage.")
         if strict_leaf_guard:

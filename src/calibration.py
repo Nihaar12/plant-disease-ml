@@ -1,3 +1,15 @@
+"""
+calibration.py - temperature scaling: making the % confidence honest.
+
+A CNN is often over- or under-confident (e.g. says 99% when it is right only
+90% of the time). Temperature scaling fixes this with ONE number, T:
+    probabilities = softmax(logits / T)
+  * T > 1 -> softer, less confident percentages
+  * T < 1 -> sharper, more confident percentages
+T is learned on the validation set (fit_temperature) and saved to
+outputs/calibration/temperature.json. Our value is T = 0.869.
+It never changes WHICH class is predicted, only the percentage shown.
+"""
 import json
 from pathlib import Path
 import torch
