@@ -8,15 +8,18 @@ Instead of a neural network it uses:
                 16 bins per colour = 48 numbers per image)
   * classifier = a Random Forest (150 decision trees that vote)
 If the CNN beats this, we know the CNN learns more than just colours.
+The result is saved to outputs/metrics/baseline.json for the website.
 """
+import json
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, classification_report
+from sklearn.metrics import accuracy_score, classification_report, f1_score
 
-from src.config import DATA_SPLITS_DIR, HIST_BINS_PER_CHANNEL, IMG_SIZE, RF_TREES, SEED
+from src.config import (BASELINE_RESULTS_PATH, DATA_SPLITS_DIR, HIST_BINS_PER_CHANNEL, IMG_SIZE,
+                        RF_TREES, SEED)
 
 
 def extract_color_histogram(img_path: Path) -> np.ndarray:
@@ -56,9 +59,18 @@ def main():
     clf.fit(X_train, y_train)
 
     y_pred = clf.predict(X_test)
-    print(f"Baseline (RGB Histogram + Random Forest) Test Acc: {accuracy_score(y_test, y_pred):.4f}")
+    accuracy = accuracy_score(y_test, y_pred)
+    print(f"Baseline (RGB Histogram + Random Forest) Test Acc: {accuracy:.4f}")
     print("\n=== Baseline Classification Report ===")
     print(classification_report(y_test, y_pred, target_names=classes, digits=4, zero_division=0))
+
+    BASELINE_RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    BASELINE_RESULTS_PATH.write_text(json.dumps({
+        "name": "RGB Histogram + Random Forest",
+        "accuracy": round(accuracy, 4),
+        "macro_f1": round(f1_score(y_test, y_pred, average="macro"), 4),
+        "notes": "Baseline",
+    }, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

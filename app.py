@@ -48,9 +48,8 @@ def predict():
     # 2. Quality check: reject photos that are not leaves (sky, skin, walls ...)
     quality = assess_leaf_image(img, strict_leaf_guard=True)
     if not quality["ok"]:
-        reason = quality["warnings"][0] if quality["warnings"] else "Not a valid leaf image."
         return jsonify({
-            "error": f"Invalid image: {reason}",
+            "error": f"Invalid image: {quality['reason']}",
             "is_valid_leaf": False,
             "quality": quality,
         }), 422
@@ -75,8 +74,7 @@ def predict():
         "guidance": advice,
         "guidance_en": advice_en,
         "guidance_hi": advice_hi,
-        "gradcam_b64": result["gradcam_by_class"].get(predicted_class),
-        "gradcam_by_class": result["gradcam_by_class"],
+        "gradcam_b64": result["gradcam"],
     })
 
 
@@ -109,4 +107,4 @@ def health():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=False)   # True only while developing: auto-reload + error pages

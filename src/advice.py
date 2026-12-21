@@ -75,17 +75,6 @@ CROP_OVERRIDES = {
             "Check drainage channels in the ridge-and-furrow layout and verify approved sprays locally.",
         ],
     },
-    ("sugarcane", "leaf_spot"): {
-        "summary": "Sugarcane leaf spot/rust-like pattern detected; monitor ratoon vigor and trash.",
-        "precautions": [
-            "Use disease-free seed setts and sanitize cutting knives/implements between clumps.",
-            "Maintain balanced trash management and avoid waterlogging in low-lying patches.",
-        ],
-        "measures": [
-            "Remove heavily affected older leaves where feasible and keep bunds weed-free.",
-            "Confirm variety-specific nutrition and foliar protection with a sugarcane research/extension officer.",
-        ],
-    },
 }
 
 HINDI_OVERRIDES = {

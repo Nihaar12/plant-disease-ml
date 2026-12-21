@@ -26,17 +26,17 @@ plant-disease-ml/
 │   ├── advice.py           what the farmer should do (English / Hindi)
 │   │
 │   │  ── steps (run in this order) ───────────────────────────────
-│   ├── make_dummy_data.py  (optional) fake images to test the pipeline
+│   ├── build_dataset.py    STEP 1: pick 1,000 PlantVillage images per class
 │   ├── prepare_data.py     STEP 2: split into train 70% / val 15% / test 15%
 │   ├── train_cnn.py        STEP 3: train ResNet-18
 │   ├── train_baseline.py   STEP 4: train the Random Forest baseline
-│   ├── evaluate.py         STEP 5: precision / recall / F1 + confusion matrix
+│   ├── evaluate.py         STEP 5: temperature, test accuracy / F1, confusion matrix
 │   └── predict.py          diagnose one photo from the command line
 │
 └── outputs/
     ├── models/             best_resnet18.pt (trained weights), history.json
     ├── calibration/        temperature.json (T = 0.869)
-    └── metrics/            numbers + confusion matrix shown on the website
+    └── metrics/            numbers + confusion matrix shown on the website (made by STEP 4 + 5)
 ```
 
 ## What happens when a farmer uploads a photo
@@ -67,14 +67,17 @@ python app.py
 ```
 Open http://127.0.0.1:5000. Needs `outputs/models/best_resnet18.pt`.
 
+## Dataset
+[PlantVillage](https://github.com/spMohanty/PlantVillage-Dataset) (`raw/color`), tomato and potato leaves only. 3 classes × 1,000 images = 3,000 images, split 70 / 15 / 15 into train / validation / test. The exact folders used are listed in `src/build_dataset.py`.
+
 ## Re-run the machine-learning pipeline
 Run these from the project folder. (`-m` runs a file inside the `src` package so it can use the shared building blocks.)
 ```powershell
-# STEP 1: put images in data/raw/<class>/  (or: python -m src.make_dummy_data)
+python -m src.build_dataset path\to\PlantVillage-Dataset\raw\color   # STEP 1
 python -m src.prepare_data      # STEP 2
 python -m src.train_cnn         # STEP 3  (~17 min on CPU)
-python -m src.train_baseline    # STEP 4
-python -m src.evaluate          # STEP 5
+python -m src.train_baseline    # STEP 4  (saves outputs/metrics/baseline.json)
+python -m src.evaluate          # STEP 5  (saves temperature + website metrics)
 python -m src.predict path\to\leaf.jpg
 ```
 To change image size, epochs, learning rate, file paths etc., edit `src/config.py` only.

@@ -1,0 +1,6 @@
+{
+  "name": "RGB Histogram + Random Forest",
+  "accuracy": 0.9022,
+  "macro_f1": 0.9029,
+  "notes": "Baseline"
+}
