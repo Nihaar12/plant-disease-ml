@@ -3,7 +3,6 @@
   "crops": {
     "general": "General / Mixed Crop",
     "tomato": "Tomato",
-    "potato": "Potato",
-    "sugarcane": "Sugarcane"
+    "potato": "Potato"
   }
 }

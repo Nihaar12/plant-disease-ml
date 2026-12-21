@@ -7,7 +7,7 @@ Steps inside predict():
   3. divide the scores by the temperature, then softmax -> calibration.py
      (this makes the % confidence more honest)
   4. sort the classes from most to least likely
-  5. draw Grad-CAM heat maps for the top classes       -> gradcam.py
+  5. draw a Grad-CAM heat map for the predicted class  -> gradcam.py
      (shows WHICH part of the leaf the model looked at)
 
 Both the website (app.py) and the command-line tool (predict.py) use this
@@ -17,7 +17,7 @@ import torch
 from PIL import Image
 
 from src.calibration import load_temperature
-from src.config import TEMPERATURE_PATH, TOP_K_GRADCAM
+from src.config import TEMPERATURE_PATH
 from src.gradcam import generate_gradcam_overlay
 from src.model import get_device, load_class_config, load_trained_model
 from src.preprocessing import eval_transform
@@ -44,17 +44,16 @@ class PlantDiseasePredictor:
         ranked = sorted(enumerate(probs), key=lambda x: x[1], reverse=True)
         best_idx, best_prob = ranked[0]
 
-        # 5. heat maps for the top-K classes
-        gradcam_by_class = {}
+        # 5. heat map: which part of the leaf made the model choose this class?
+        gradcam = None
         if with_gradcam:
-            for cls_idx, _ in ranked[: min(TOP_K_GRADCAM, len(self.classes))]:
-                gradcam_by_class[self.classes[cls_idx]] = generate_gradcam_overlay(
-                    model=self.model,
-                    target_layer=self.model.layer4[-1],   # last convolution block
-                    tensor=tensor,
-                    pil_img=img,
-                    class_idx=cls_idx,
-                )
+            gradcam = generate_gradcam_overlay(
+                model=self.model,
+                target_layer=self.model.layer4[-1],   # last convolution block
+                tensor=tensor,
+                pil_img=img,
+                class_idx=best_idx,
+            )
 
         return {
             "predicted_class": self.classes[best_idx],
@@ -62,5 +61,5 @@ class PlantDiseasePredictor:
             "all_probabilities": [
                 {"class": self.classes[i], "probability": round(p * 100, 2)} for i, p in ranked
             ],
-            "gradcam_by_class": gradcam_by_class,
+            "gradcam": gradcam,
         }

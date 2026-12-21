@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plant Disease Detection</title>
-<link rel="manifest" href="/static/manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
@@ -311,7 +310,7 @@ function resultCard(r) {
   if (d.low_confidence) { const n = a.querySelector(".low"); n.hidden = false; n.textContent = t("low"); }
   const [img, heat] = a.querySelectorAll(".images img");
   img.src = r.url; img.alt = r.file.name;
-  if (d.gradcam_b64) { heat.src = "data:image/png;base64," + d.gradcam_b64; heat.alt = t("heatmap"); }
+  if (d.gradcam_b64) { heat.src = "data:image/jpeg;base64," + d.gradcam_b64; heat.alt = t("heatmap"); }
   else heat.closest("figure").hidden = true;
   const bars = a.querySelector(".bars");
   d.all_probabilities.forEach(p => {

@@ -70,9 +70,11 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
     warnings = []
     block_inference = False
     is_valid_leaf = True
+    reason = None          # the main reason a photo is rejected (shown to the user)
 
     if min(w, h) < 64:
-        warnings.append("Image resolution is too small (< 64px).")
+        reason = "Image resolution is too small (< 64px)."
+        warnings.append(reason)
         block_inference = True
         is_valid_leaf = False
 
@@ -92,19 +94,23 @@ def assess_leaf_image(pil_img: Image.Image, strict_leaf_guard: bool = True) -> d
         warnings.append("Not a valid leaf image: human/skin region detected.")
         if strict_leaf_guard:
             block_inference = True
+            reason = reason or "Not a valid leaf image: human/skin region detected."
     elif water_sky_ratio > 0.25 and foliage_ratio < 0.12:
         is_valid_leaf = False
         warnings.append("Not a valid leaf image: water/sky/non-foliage scene detected.")
         if strict_leaf_guard:
             block_inference = True
+            reason = reason or "Not a valid leaf image: water/sky/non-foliage scene detected."
     elif green_ratio < 0.06 and foliage_ratio < 0.10:
         is_valid_leaf = False
         warnings.append("Not a valid leaf image: insufficient leaf/foliage coverage.")
         if strict_leaf_guard:
             block_inference = True
+            reason = reason or "Not a valid leaf image: insufficient leaf/foliage coverage."
 
     return {
         "ok": not block_inference,
+        "reason": reason,
         "is_valid_leaf": is_valid_leaf,
         "warnings": warnings,
         "metrics": {

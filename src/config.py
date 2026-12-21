@@ -16,7 +16,7 @@ MODEL_PATH = MODELS_DIR / "best_resnet18.pt"       # trained CNN weights
 HISTORY_PATH = MODELS_DIR / "history.json"         # accuracy/loss of every epoch
 TEMPERATURE_PATH = Path("outputs/calibration/temperature.json")
 METRICS_DIR = Path("outputs/metrics")              # numbers + pictures shown on the website
-REPORTS_DIR = Path("outputs/reports")              # output of evaluate.py
+BASELINE_RESULTS_PATH = METRICS_DIR / "baseline.json"  # Random Forest result (train_baseline.py)
 CLASSES_PATH = Path("classes.json")                # class names + crop list
 
 # ---------------------------------------------------------------- classes
@@ -47,4 +47,3 @@ RF_TREES = 150
 
 # ---------------------------------------------------------------- web app
 CONFIDENCE_THRESHOLD = 60.0    # below this %, the app warns "low confidence"
-TOP_K_GRADCAM = 2              # Grad-CAM heat maps are made for the top 2 classes
